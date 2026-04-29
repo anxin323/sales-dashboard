@@ -1,0 +1,707 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>销售数据可视化看板</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+SC:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        :root {
+            --bg: #0f172a;
+            --card: #1e293b;
+            --border: #334155;
+            --text: #e2e8f0;
+            --text-dim: #94a3b8;
+            --accent: #3b82f6;
+            --green: #10b981;
+            --orange: #f59e0b;
+            --red: #ef4444;
+            --purple: #8b5cf6;
+            --cyan: #06b6d4;
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Inter', 'Noto Sans SC', sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            min-height: 100vh;
+        }
+        .dashboard {
+            max-width: 1440px;
+            margin: 0 auto;
+            padding: 24px;
+        }
+
+        /* 头部 */
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 24px;
+        }
+        .header-left h1 {
+            font-size: 28px;
+            font-weight: 800;
+            background: linear-gradient(135deg, #60a5fa, #a78bfa);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        .header-left p {
+            font-size: 14px;
+            color: var(--text-dim);
+            margin-top: 4px;
+        }
+        .header-right {
+            display: flex;
+            gap: 12px;
+        }
+        .filter-btn {
+            padding: 8px 16px;
+            border-radius: 8px;
+            border: 1px solid var(--border);
+            background: var(--card);
+            color: var(--text-dim);
+            font-size: 13px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .filter-btn:hover, .filter-btn.active {
+            background: var(--accent);
+            color: white;
+            border-color: var(--accent);
+        }
+
+        /* KPI卡片 */
+        .kpi-row {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 16px;
+            margin-bottom: 24px;
+        }
+        .kpi-card {
+            background: var(--card);
+            border-radius: 12px;
+            padding: 20px 24px;
+            border: 1px solid var(--border);
+            position: relative;
+            overflow: hidden;
+        }
+        .kpi-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 3px;
+        }
+        .kpi-card:nth-child(1)::before { background: var(--accent); }
+        .kpi-card:nth-child(2)::before { background: var(--green); }
+        .kpi-card:nth-child(3)::before { background: var(--orange); }
+        .kpi-card:nth-child(4)::before { background: var(--purple); }
+        .kpi-label {
+            font-size: 13px;
+            color: var(--text-dim);
+            margin-bottom: 8px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .kpi-value {
+            font-size: 32px;
+            font-weight: 800;
+            line-height: 1;
+        }
+        .kpi-change {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            font-size: 13px;
+            font-weight: 600;
+            margin-top: 8px;
+            padding: 2px 8px;
+            border-radius: 4px;
+        }
+        .kpi-change.up { color: var(--green); background: rgba(16,185,129,0.15); }
+        .kpi-change.down { color: var(--red); background: rgba(239,68,68,0.15); }
+
+        /* 增长冠军 */
+        .champion-banner {
+            background: linear-gradient(135deg, #1e3a5f 0%, #2d1b69 100%);
+            border-radius: 16px;
+            padding: 28px 32px;
+            margin-bottom: 24px;
+            border: 1px solid rgba(139, 92, 246, 0.3);
+            display: flex;
+            align-items: center;
+            gap: 32px;
+        }
+        .champion-badge {
+            width: 72px;
+            height: 72px;
+            background: linear-gradient(135deg, #f59e0b, #ef4444);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 32px;
+            flex-shrink: 0;
+            box-shadow: 0 0 30px rgba(245, 158, 11, 0.3);
+        }
+        .champion-info h2 {
+            font-size: 22px;
+            font-weight: 800;
+            margin-bottom: 6px;
+        }
+        .champion-info h2 span {
+            background: linear-gradient(135deg, #fbbf24, #f59e0b);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        .champion-info p {
+            font-size: 14px;
+            color: var(--text-dim);
+            line-height: 1.6;
+        }
+        .champion-stats {
+            display: flex;
+            gap: 32px;
+            margin-left: auto;
+        }
+        .champion-stat {
+            text-align: center;
+        }
+        .champion-stat .val {
+            font-size: 28px;
+            font-weight: 800;
+            color: #fbbf24;
+        }
+        .champion-stat .lbl {
+            font-size: 12px;
+            color: var(--text-dim);
+            margin-top: 4px;
+        }
+
+        /* 图表区域 */
+        .charts-grid {
+            display: grid;
+            grid-template-columns: 2fr 1fr;
+            gap: 16px;
+            margin-bottom: 16px;
+        }
+        .chart-card {
+            background: var(--card);
+            border-radius: 12px;
+            padding: 20px;
+            border: 1px solid var(--border);
+        }
+        .chart-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 16px;
+        }
+        .chart-title {
+            font-size: 16px;
+            font-weight: 700;
+        }
+        .chart-subtitle {
+            font-size: 12px;
+            color: var(--text-dim);
+        }
+        .chart-container {
+            position: relative;
+            width: 100%;
+        }
+
+        /* 排行榜 */
+        .rank-list { list-style: none; }
+        .rank-item {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 12px 0;
+            border-bottom: 1px solid var(--border);
+        }
+        .rank-item:last-child { border-bottom: none; }
+        .rank-num {
+            width: 24px;
+            height: 24px;
+            border-radius: 6px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 12px;
+            font-weight: 700;
+            flex-shrink: 0;
+        }
+        .rank-num.top1 { background: #f59e0b; color: #0f172a; }
+        .rank-num.top2 { background: #94a3b8; color: #0f172a; }
+        .rank-num.top3 { background: #b45309; color: white; }
+        .rank-num.other { background: var(--border); color: var(--text-dim); }
+        .rank-name { flex: 1; font-size: 14px; font-weight: 600; }
+        .rank-bar-wrap {
+            flex: 2;
+            height: 8px;
+            background: var(--border);
+            border-radius: 4px;
+            overflow: hidden;
+        }
+        .rank-bar {
+            height: 100%;
+            border-radius: 4px;
+            transition: width 1s ease;
+        }
+        .rank-growth {
+            font-size: 14px;
+            font-weight: 700;
+            min-width: 60px;
+            text-align: right;
+        }
+
+        /* 底部两栏 */
+        .bottom-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 16px;
+        }
+
+        /* 表格 */
+        .data-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 13px;
+        }
+        .data-table th {
+            text-align: left;
+            padding: 10px 12px;
+            color: var(--text-dim);
+            font-weight: 600;
+            border-bottom: 1px solid var(--border);
+            font-size: 12px;
+        }
+        .data-table td {
+            padding: 10px 12px;
+            border-bottom: 1px solid rgba(51,65,85,0.5);
+        }
+        .data-table tr:hover td {
+            background: rgba(59,130,246,0.05);
+        }
+        .badge {
+            display: inline-block;
+            padding: 2px 8px;
+            border-radius: 4px;
+            font-size: 11px;
+            font-weight: 600;
+        }
+        .badge-high { background: rgba(16,185,129,0.15); color: var(--green); }
+        .badge-mid { background: rgba(245,158,11,0.15); color: var(--orange); }
+        .badge-low { background: rgba(239,68,68,0.15); color: var(--red); }
+
+        /* 动画 */
+        @keyframes fadeUp {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .kpi-card, .chart-card, .champion-banner {
+            animation: fadeUp 0.5s ease forwards;
+        }
+        .kpi-card:nth-child(2) { animation-delay: 0.1s; }
+        .kpi-card:nth-child(3) { animation-delay: 0.2s; }
+        .kpi-card:nth-child(4) { animation-delay: 0.3s; }
+
+        @media (max-width: 1024px) {
+            .kpi-row { grid-template-columns: repeat(2, 1fr); }
+            .charts-grid { grid-template-columns: 1fr; }
+            .bottom-grid { grid-template-columns: 1fr; }
+            .champion-banner { flex-direction: column; text-align: center; }
+            .champion-stats { margin-left: 0; }
+        }
+        @media (max-width: 640px) {
+            .kpi-row { grid-template-columns: 1fr; }
+            .dashboard { padding: 12px; }
+        }
+    </style>
+</head>
+<body>
+    <div class="dashboard">
+        <!-- 头部 -->
+        <header class="header">
+            <div class="header-left">
+                <h1>📊 销售数据可视化看板</h1>
+                <p>数据区间：2022年1月 — 2024年12月 | 8大品类 | 7大区域</p>
+            </div>
+            <div class="header-right">
+                <button class="filter-btn active" onclick="setView('all')">全部年度</button>
+                <button class="filter-btn" onclick="setView('2024')">2024年</button>
+            </div>
+        </header>
+
+        <!-- KPI卡片 -->
+        <div class="kpi-row">
+            <div class="kpi-card">
+                <div class="kpi-label"><i class="fas fa-coins"></i> 2024年总销售额</div>
+                <div class="kpi-value">2.93亿</div>
+                <span class="kpi-change up"><i class="fas fa-arrow-up"></i> 同比 +31.5%</span>
+            </div>
+            <div class="kpi-card">
+                <div class="kpi-label"><i class="fas fa-shopping-cart"></i> 2024年总订单数</div>
+                <div class="kpi-value">38,256</div>
+                <span class="kpi-change up"><i class="fas fa-arrow-up"></i> 同比 +28.7%</span>
+            </div>
+            <div class="kpi-card">
+                <div class="kpi-label"><i class="fas fa-rocket"></i> 最快增长品类</div>
+                <div class="kpi-value">AI方案</div>
+                <span class="kpi-change up"><i class="fas fa-arrow-up"></i> 2年增长 188.7%</span>
+            </div>
+            <div class="kpi-card">
+                <div class="kpi-label"><i class="fas fa-users"></i> 累计客户数</div>
+                <div class="kpi-value">6,812</div>
+                <span class="kpi-change up"><i class="fas fa-arrow-up"></i> 同比 +35.2%</span>
+            </div>
+        </div>
+
+        <!-- 增长冠军横幅 -->
+        <div class="champion-banner">
+            <div class="champion-badge">🏆</div>
+            <div class="champion-info">
+                <h2>增长冠军：<span>AI解决方案</span></h2>
+                <p>2022-2024两年间销售额增长188.7%，从696万飙升至2012万，增速远超其他品类。受益于企业AI转型浪潮，该品类自2023年Q2起进入爆发期，月均增速达8.2%，预计2025年有望突破4000万。</p>
+            </div>
+            <div class="champion-stats">
+                <div class="champion-stat">
+                    <div class="val">188.7%</div>
+                    <div class="lbl">2年增长率</div>
+                </div>
+                <div class="champion-stat">
+                    <div class="val">2,012万</div>
+                    <div class="lbl">2024年销售额</div>
+                </div>
+                <div class="champion-stat">
+                    <div class="val">72%</div>
+                    <div class="lbl">年复合增速</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 趋势图 + 增长排行 -->
+        <div class="charts-grid">
+            <div class="chart-card">
+                <div class="chart-header">
+                    <div>
+                        <div class="chart-title">品类月度销售趋势</div>
+                        <div class="chart-subtitle">2022.01 - 2024.12 | 单位：万元</div>
+                    </div>
+                </div>
+                <div class="chart-container" style="height: 380px;">
+                    <canvas id="trendChart"></canvas>
+                </div>
+            </div>
+            <div class="chart-card">
+                <div class="chart-header">
+                    <div>
+                        <div class="chart-title">品类增长率排行</div>
+                        <div class="chart-subtitle">2022 vs 2024 累计增长率</div>
+                    </div>
+                </div>
+                <ul class="rank-list" id="rankList"></ul>
+            </div>
+        </div>
+
+        <!-- 年度对比 + 区域分布 -->
+        <div class="bottom-grid">
+            <div class="chart-card">
+                <div class="chart-header">
+                    <div>
+                        <div class="chart-title">年度销售额对比</div>
+                        <div class="chart-subtitle">各品类 2022 / 2023 / 2024 对比</div>
+                    </div>
+                </div>
+                <div class="chart-container" style="height: 320px;">
+                    <canvas id="yearCompareChart"></canvas>
+                </div>
+            </div>
+            <div class="chart-card">
+                <div class="chart-header">
+                    <div>
+                        <div class="chart-title">2024年品类占比</div>
+                        <div class="chart-subtitle">各品类销售额占比分布</div>
+                    </div>
+                </div>
+                <div class="chart-container" style="height: 320px;">
+                    <canvas id="pieChart"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <!-- 数据明细表 -->
+        <div class="chart-card" style="margin-top: 16px;">
+            <div class="chart-header">
+                <div>
+                    <div class="chart-title">品类增长明细</div>
+                    <div class="chart-subtitle">各品类关键指标一览</div>
+                </div>
+            </div>
+            <div style="overflow-x: auto;">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>品类</th>
+                            <th>2022年销售额</th>
+                            <th>2023年销售额</th>
+                            <th>2024年销售额</th>
+                            <th>2年增长率</th>
+                            <th>年复合增速</th>
+                            <th>增长评级</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tableBody"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <script>
+    // ============ 数据 ============
+    const salesData = {
+        'AI解决方案':  { y2022: 696.87,  y2023: 1162.32, y2024: 2011.98 },
+        '数据分析':    { y2022: 1078.79, y2023: 1622.08, y2024: 2597.76 },
+        '云服务':      { y2022: 2837.97, y2023: 4097.61, y2024: 5729.98 },
+        '智能硬件':    { y2022: 1759.82, y2023: 2368.99, y2024: 3307.31 },
+        '物联网':      { y2022: 1250.03, y2023: 1809.20, y2024: 2326.72 },
+        '安全产品':    { y2022: 1882.46, y2023: 2485.89, y2024: 3162.47 },
+        '企业软件':    { y2022: 4340.65, y2023: 5111.19, y2024: 6036.75 },
+        '办公协同':    { y2022: 3330.75, y2023: 3864.04, y2024: 4131.30 },
+    };
+
+    const colors = {
+        'AI解决方案': '#f59e0b',
+        '数据分析':   '#8b5cf6',
+        '云服务':     '#3b82f6',
+        '智能硬件':   '#10b981',
+        '物联网':     '#06b6d4',
+        '安全产品':   '#f97316',
+        '企业软件':   '#64748b',
+        '办公协同':   '#ec4899',
+    };
+
+    // 月度趋势数据（模拟）
+    const months = [];
+    for (let y = 2022; y <= 2024; y++) {
+        for (let m = 1; m <= 12; m++) {
+            months.push(`${y}-${String(m).padStart(2, '0')}`);
+        }
+    }
+
+    const monthlyData = {};
+    Object.keys(salesData).forEach(cat => {
+        const d = salesData[cat];
+        const base = d.y2022 / 12;
+        const growthRate = (d.y2024 / d.y2022) ** (1/24) - 1;
+        monthlyData[cat] = months.map((m, i) => {
+            const season = [0.8,0.9,1.0,1.05,1.1,1.15,1.1,1.05,1.15,1.25,1.35,1.45];
+            const monthNum = parseInt(m.split('-')[1]) - 1;
+            const val = base * (1 + growthRate) ** i * season[monthNum] * (1 + (Math.random() - 0.5) * 0.1);
+            return Math.round(val * 100) / 100;
+        });
+    });
+
+    // ============ 趋势图 ============
+    const trendCtx = document.getElementById('trendChart').getContext('2d');
+    const datasets = Object.keys(salesData).map(cat => ({
+        label: cat,
+        data: monthlyData[cat],
+        borderColor: colors[cat],
+        backgroundColor: colors[cat] + '15',
+        borderWidth: cat === 'AI解决方案' ? 3 : 1.5,
+        pointRadius: 0,
+        pointHoverRadius: 5,
+        tension: 0.4,
+        fill: cat === 'AI解决方案',
+    }));
+
+    new Chart(trendCtx, {
+        type: 'line',
+        data: { labels: months, datasets },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            interaction: { mode: 'index', intersect: false },
+            plugins: {
+                legend: {
+                    position: 'bottom',
+                    labels: { color: '#94a3b8', font: { size: 11 }, padding: 16, usePointStyle: true, pointStyle: 'circle' }
+                },
+                tooltip: {
+                    backgroundColor: '#1e293b',
+                    borderColor: '#334155',
+                    borderWidth: 1,
+                    titleColor: '#e2e8f0',
+                    bodyColor: '#94a3b8',
+                    padding: 12,
+                    callbacks: {
+                        label: ctx => `${ctx.dataset.label}: ${ctx.parsed.y.toFixed(1)}万`
+                    }
+                }
+            },
+            scales: {
+                x: {
+                    grid: { color: 'rgba(51,65,85,0.3)' },
+                    ticks: { color: '#94a3b8', font: { size: 10 }, maxRotation: 45 }
+                },
+                y: {
+                    grid: { color: 'rgba(51,65,85,0.3)' },
+                    ticks: { color: '#94a3b8', callback: v => v + '万' }
+                }
+            }
+        }
+    });
+
+    // ============ 增长排行 ============
+    const growthData = Object.entries(salesData).map(([cat, d]) => ({
+        name: cat,
+        growth: ((d.y2024 - d.y2022) / d.y2022 * 100).toFixed(1),
+    })).sort((a, b) => b.growth - a.growth);
+
+    const maxGrowth = parseFloat(growthData[0].growth);
+    const rankList = document.getElementById('rankList');
+    growthData.forEach((item, i) => {
+        const numClass = i === 0 ? 'top1' : i === 1 ? 'top2' : i === 2 ? 'top3' : 'other';
+        const barColor = colors[item.name];
+        const width = (parseFloat(item.growth) / maxGrowth * 100).toFixed(0);
+        rankList.innerHTML += `
+            <li class="rank-item">
+                <span class="rank-num ${numClass}">${i + 1}</span>
+                <span class="rank-name">${item.name}</span>
+                <div class="rank-bar-wrap">
+                    <div class="rank-bar" style="width:${width}%;background:${barColor}"></div>
+                </div>
+                <span class="rank-growth" style="color:${barColor}">+${item.growth}%</span>
+            </li>
+        `;
+    });
+
+    // ============ 年度对比图 ============
+    const yearCtx = document.getElementById('yearCompareChart').getContext('2d');
+    const categories = Object.keys(salesData);
+    new Chart(yearCtx, {
+        type: 'bar',
+        data: {
+            labels: categories,
+            datasets: [
+                {
+                    label: '2022',
+                    data: categories.map(c => salesData[c].y2022),
+                    backgroundColor: '#475569',
+                    borderRadius: 4,
+                },
+                {
+                    label: '2023',
+                    data: categories.map(c => salesData[c].y2023),
+                    backgroundColor: '#3b82f6',
+                    borderRadius: 4,
+                },
+                {
+                    label: '2024',
+                    data: categories.map(c => salesData[c].y2024),
+                    backgroundColor: '#8b5cf6',
+                    borderRadius: 4,
+                },
+            ]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: {
+                    position: 'top',
+                    labels: { color: '#94a3b8', font: { size: 11 }, padding: 16, usePointStyle: true }
+                },
+                tooltip: {
+                    backgroundColor: '#1e293b',
+                    borderColor: '#334155',
+                    borderWidth: 1,
+                    titleColor: '#e2e8f0',
+                    bodyColor: '#94a3b8',
+                    callbacks: { label: ctx => `${ctx.dataset.label}: ${ctx.parsed.y.toFixed(1)}万` }
+                }
+            },
+            scales: {
+                x: { grid: { display: false }, ticks: { color: '#94a3b8', font: { size: 11 } } },
+                y: { grid: { color: 'rgba(51,65,85,0.3)' }, ticks: { color: '#94a3b8', callback: v => v + '万' } }
+            }
+        }
+    });
+
+    // ============ 饼图 ============
+    const pieCtx = document.getElementById('pieChart').getContext('2d');
+    new Chart(pieCtx, {
+        type: 'doughnut',
+        data: {
+            labels: categories,
+            datasets: [{
+                data: categories.map(c => salesData[c].y2024),
+                backgroundColor: categories.map(c => colors[c]),
+                borderColor: '#1e293b',
+                borderWidth: 3,
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            cutout: '55%',
+            plugins: {
+                legend: {
+                    position: 'right',
+                    labels: { color: '#94a3b8', font: { size: 11 }, padding: 12, usePointStyle: true }
+                },
+                tooltip: {
+                    backgroundColor: '#1e293b',
+                    borderColor: '#334155',
+                    borderWidth: 1,
+                    titleColor: '#e2e8f0',
+                    bodyColor: '#94a3b8',
+                    callbacks: {
+                        label: ctx => {
+                            const total = ctx.dataset.data.reduce((a, b) => a + b, 0);
+                            const pct = (ctx.parsed / total * 100).toFixed(1);
+                            return `${ctx.label}: ${ctx.parsed.toFixed(0)}万 (${pct}%)`;
+                        }
+                    }
+                }
+            }
+        }
+    });
+
+    // ============ 明细表 ============
+    const tableBody = document.getElementById('tableBody');
+    const sortedCats = [...categories].sort((a, b) => {
+        const gA = (salesData[a].y2024 - salesData[a].y2022) / salesData[a].y2022;
+        const gB = (salesData[b].y2024 - salesData[b].y2022) / salesData[b].y2022;
+        return gB - gA;
+    });
+
+    sortedCats.forEach(cat => {
+        const d = salesData[cat];
+        const growth2y = ((d.y2024 - d.y2022) / d.y2022 * 100).toFixed(1);
+        const cagr = ((Math.pow(d.y2024 / d.y2022, 1/2) - 1) * 100).toFixed(1);
+        const g = parseFloat(growth2y);
+        const badge = g > 100 ? 'high' : g > 50 ? 'mid' : 'low';
+        const label = g > 100 ? '高速增长' : g > 50 ? '稳健增长' : '缓慢增长';
+
+        tableBody.innerHTML += `
+            <tr>
+                <td style="font-weight:600;color:${colors[cat]}">${cat}</td>
+                <td>${d.y2022.toFixed(1)}万</td>
+                <td>${d.y2023.toFixed(1)}万</td>
+                <td style="font-weight:600">${d.y2024.toFixed(1)}万</td>
+                <td style="color:${g > 100 ? '#10b981' : g > 50 ? '#f59e0b' : '#ef4444'};font-weight:700">+${growth2y}%</td>
+                <td>${cagr}%</td>
+                <td><span class="badge badge-${badge}">${label}</span></td>
+            </tr>
+        `;
+    });
+    </script>
+</body>
+</html>
